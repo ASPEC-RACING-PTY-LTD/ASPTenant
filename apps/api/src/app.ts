@@ -5,6 +5,7 @@ import { createMemoryStore, createRateLimiter } from '@aspec/rate-limit';
 import { Hono } from 'hono';
 import { cookieSecure } from './config.js';
 import { createPlatformIpResolver } from './http/client-ip.js';
+import { createPasskeys } from './passkeys.js';
 import type { Platform } from './platform.js';
 import { createAdminHttp } from './routes/admin-http.js';
 import { createControlPlaneApi } from './routes/control-plane.js';
@@ -44,6 +45,7 @@ export function createApp(platform: Platform): Hono<{ Variables: AuthVariables }
 
   const api = createControlPlaneApi(platform);
   const secure = cookieSecure(platform.config, platform.publicUrl);
+  const passkeys = createPasskeys(platform.auth, platform.config.appName);
   const auth = createAuthRoutes(platform.auth, {
     allowedOrigins: [TRUSTED_ORIGIN],
     cookie: {
@@ -62,9 +64,10 @@ export function createApp(platform: Platform): Hono<{ Variables: AuthVariables }
       changeEmail: false,
       mfa: true,
       oidc: false,
-      webauthn: false,
+      webauthn: true,
       jwks: false,
     },
+    webauthn: passkeys.service,
     getClientIp: (c) => {
       const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)
         ?.incoming?.socket?.remoteAddress;
@@ -216,7 +219,8 @@ export function createApp(platform: Platform): Hono<{ Variables: AuthVariables }
     const headers = new Headers(c.req.raw.headers);
     headers.set('origin', TRUSTED_ORIGIN);
     headers.delete('referer');
-    return app.fetch(new Request(c.req.raw, { headers }), c.env);
+    // Passkey ceremonies are bound to the site the browser is on.
+    return passkeys.withOrigin(source, () => app.fetch(new Request(c.req.raw, { headers }), c.env));
   });
   return outer;
 }

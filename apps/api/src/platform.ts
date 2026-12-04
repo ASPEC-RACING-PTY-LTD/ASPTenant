@@ -96,6 +96,17 @@ export interface CreatePlatformOptions {
   dns?: DnsLookup;
 }
 
+const DAY_MS = 86_400_000;
+
+export function sessionLifetime(config: AppConfig): {
+  idleTimeoutMs: number;
+  absoluteTimeoutMs: number;
+} {
+  const max = Math.min(Math.max(config.sessionMaxDays, 1), 400);
+  const idle = Math.min(Math.max(config.sessionIdleDays, 1), max);
+  return { idleTimeoutMs: idle * DAY_MS, absoluteTimeoutMs: max * DAY_MS };
+}
+
 export async function createPlatform(options: CreatePlatformOptions = {}): Promise<Platform> {
   const config = options.config ?? loadAppConfig();
   const logger =
@@ -137,6 +148,9 @@ export async function createPlatform(options: CreatePlatformOptions = {}): Promi
     logger,
     appName: config.appName,
     passwordPolicy: { minLength: 12 },
+    // Stay signed in on a device in use, in the browser and the installed mail app. The cookie
+    // lasts until the maximum; an unused sign-in ends after the idle period.
+    session: sessionLifetime(config),
     // Time-based one-time codes (authenticator apps) with recovery codes.
     mfa: { encryptionKey: identityKeys.mfaKey, issuer: config.appName },
   });

@@ -20,11 +20,13 @@ The control plane is a working administrative foundation:
 - In-app updates through an updater sidecar
 - OpenID Connect provider for registered applications at `{public URL}/oidc` (`apps/api/src/oidc`): authorization code with PKCE (S256), `state` and `nonce`, client secrets stored hashed (client_secret_basic or client_secret_post), public clients with loopback redirects, exact redirect URI matching, rotatable RS256 signing keys, `prompt=login` and `max_age`. ID tokens carry sub, email, email_verified, name, auth_time and tid. Applications can require assignment (people or groups) and two-step verification
 - Two-step verification (TOTP authenticator apps with recovery codes) on Your account
+- Passkeys (WebAuthn) on Your account and in the mail app's settings: sign-in with Windows Hello, Face ID, Touch ID, a fingerprint or a security key, in the browser and the installed mail app. A passkey that verified the person (biometric or PIN) counts as the second step; one that only checked presence still asks for the code. The relying party is the host name the browser is on, so a passkey made on one address does not sign in on another
+- Sign-ins last 30 days unused and 90 days at most (`SESSION_IDLE_DAYS`, `SESSION_MAX_DAYS`); the browser and the installed mail app share the same sign-in
 - Organisation settings
 - Searchable audit history
 - Health, readiness and system diagnostics
 
-SAML, SCIM, LDAP, passkeys and SoftDock integration are specified, not shipped.
+SAML, SCIM, LDAP and SoftDock integration are specified, not shipped.
 
 ## Component boundaries
 

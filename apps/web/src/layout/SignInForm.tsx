@@ -1,9 +1,18 @@
-import { type FormEvent, useState } from 'react';
-import { completeMfa, login } from '../api.js';
+import { browserSupportsWebAuthnAutofill } from '@simplewebauthn/browser';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import {
+  cancelPasskeyRequest,
+  completeMfa,
+  type LoginStep,
+  login,
+  loginWithPasskey,
+  passkeysSupported,
+} from '../api.js';
 
 /**
- * Email and password, then a code from the authenticator app (or a recovery code) when
- * two-step verification is on. Calls onSignedIn once a session exists.
+ * A passkey, or email and password, then a code from the authenticator app (or a recovery
+ * code) when two-step verification is on and the passkey did not already verify the person.
+ * Calls onSignedIn once a session exists.
  */
 export function SignInForm({
   initialEmail = '',
@@ -21,6 +30,38 @@ export function SignInForm({
   const [useRecovery, setUseRecovery] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const signedIn = useRef(onSignedIn);
+  signedIn.current = onSignedIn;
+
+  const afterStep = async (step: LoginStep | null) => {
+    if (!step) return;
+    if (step.status === 'mfa_required') {
+      setChallenge(step.challengeToken);
+      return;
+    }
+    await signedIn.current();
+  };
+
+  // Saved passkeys appear among the email field's suggestions where the browser supports it.
+  useEffect(() => {
+    let active = true;
+    void browserSupportsWebAuthnAutofill().then((supported) => {
+      if (!supported || !active) return;
+      void loginWithPasskey(true)
+        .then(async (step) => {
+          if (!active || !step) return;
+          if (step.status === 'mfa_required') setChallenge(step.challengeToken);
+          else await signedIn.current();
+        })
+        .catch((err: unknown) => {
+          if (active) setError(err instanceof Error ? err.message : 'Passkey sign-in failed.');
+        });
+    });
+    return () => {
+      active = false;
+      cancelPasskeyRequest();
+    };
+  }, []);
 
   const run = async (task: () => Promise<void>) => {
     setPending(true);
@@ -39,12 +80,12 @@ export function SignInForm({
     void run(async () => {
       const step = await login(email, password);
       setPassword('');
-      if (step.status === 'mfa_required') {
-        setChallenge(step.challengeToken);
-        return;
-      }
-      await onSignedIn();
+      await afterStep(step);
     });
+  };
+
+  const onPasskey = () => {
+    void run(async () => afterStep(await loginWithPasskey()));
   };
 
   const onCode = (event: FormEvent) => {
@@ -110,7 +151,7 @@ export function SignInForm({
         <input
           id="email"
           type="email"
-          autoComplete="username"
+          autoComplete="username webauthn"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           required
@@ -127,9 +168,16 @@ export function SignInForm({
           required
         />
       </div>
-      <button className="btn" type="submit" disabled={pending}>
-        {pending ? 'Signing in…' : submitLabel}
-      </button>
+      <div className="btn-row">
+        <button className="btn" type="submit" disabled={pending}>
+          {pending ? 'Signing in…' : submitLabel}
+        </button>
+        {passkeysSupported() ? (
+          <button className="btn btn-ghost" type="button" disabled={pending} onClick={onPasskey}>
+            Sign in with a passkey
+          </button>
+        ) : null}
+      </div>
     </form>
   );
 }

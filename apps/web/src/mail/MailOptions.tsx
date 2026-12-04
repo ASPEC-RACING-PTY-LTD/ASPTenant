@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { type MailPreferences, saveMailPreferences } from '../api.js';
+import { Passkeys } from '../layout/Passkeys.js';
 
 /** datetime-local value for an epoch time, in local time. */
 function toLocalInput(value: number | null): string {
@@ -29,7 +30,7 @@ export function MailOptions({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(preferences);
-  const [tab, setTab] = useState<'layout' | 'compose' | 'auto'>('layout');
+  const [tab, setTab] = useState<'layout' | 'compose' | 'auto' | 'signin'>('layout');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const reply = draft.autoReply;
@@ -74,6 +75,7 @@ export function MailOptions({
               ['layout', 'Layout'],
               ['compose', 'Compose and reply'],
               ['auto', 'Automatic replies'],
+              ['signin', 'Sign-in'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -94,6 +96,11 @@ export function MailOptions({
           </p>
         ) : null}
 
+        {tab === 'signin' ? (
+          <div className="mx-options">
+            <Passkeys heading={false} />
+          </div>
+        ) : null}
         {tab === 'layout' ? (
           <div className="mx-options">
             <fieldset>

@@ -121,7 +121,7 @@ function MailSignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
       </div>
       <div className="auth-card">
         <h1>Sign in to {MAIL_APP_NAME}</h1>
-        <p>Use your organisation email address and password.</p>
+        <p>Use a passkey, or your organisation email address and password.</p>
         {setupRequired ? (
           <p className="notice">
             This installation has not been set up yet. <a href="/setup">Set it up</a> first.

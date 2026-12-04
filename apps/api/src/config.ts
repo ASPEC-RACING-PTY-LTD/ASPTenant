@@ -61,6 +61,14 @@ export const configShape = {
     .optional()
     .secret()
     .description('Key for encrypting stored credentials. Defaults to AUDIT_HMAC_KEY.'),
+  sessionIdleDays: env
+    .integer('SESSION_IDLE_DAYS')
+    .default(30)
+    .description('Days a sign-in lasts without being used. Each use starts the count again.'),
+  sessionMaxDays: env
+    .integer('SESSION_MAX_DAYS')
+    .default(90)
+    .description('Days after which a sign-in ends even when it is used every day.'),
   cookieSecure: env
     .boolean('COOKIE_SECURE')
     .optional()

@@ -1,3 +1,14 @@
+import {
+  type AuthenticationResponseJSON,
+  browserSupportsWebAuthn,
+  type PublicKeyCredentialCreationOptionsJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
+  type RegistrationResponseJSON,
+  startAuthentication,
+  startRegistration,
+  WebAuthnAbortService,
+} from '@simplewebauthn/browser';
+
 export interface SetupState {
   required: boolean;
 }
@@ -548,6 +559,99 @@ export async function changePassword(currentPassword: string, newPassword: strin
     method: 'POST',
     body: JSON.stringify({ currentPassword, newPassword }),
   });
+}
+
+/** A passkey saved for the signed-in account. */
+export interface Passkey {
+  id: string;
+  name: string | null;
+  deviceType: 'singleDevice' | 'multiDevice';
+  backedUp: boolean;
+  createdAt: number;
+  lastUsedAt: number | null;
+}
+
+/** True when this browser (or installed app) can use passkeys at all. */
+export function passkeysSupported(): boolean {
+  return browserSupportsWebAuthn();
+}
+
+/** Passkey ended by the person (closed the prompt) rather than failing. */
+function passkeyCancelled(err: unknown): boolean {
+  return err instanceof Error && (err.name === 'NotAllowedError' || err.name === 'AbortError');
+}
+
+/**
+ * Sign in with a passkey. With `autofill`, the browser offers saved passkeys in the email
+ * field's suggestions and this resolves when one is picked. Resolves null if the person
+ * closed the prompt.
+ */
+export async function loginWithPasskey(autofill = false): Promise<LoginStep | null> {
+  const optionsJSON = await api<PublicKeyCredentialRequestOptionsJSON>(
+    '/auth/webauthn/login/options',
+    { method: 'POST', body: '{}' },
+  );
+  let response: AuthenticationResponseJSON;
+  try {
+    response = await startAuthentication({ optionsJSON, useBrowserAutofill: autofill });
+  } catch (err) {
+    if (passkeyCancelled(err)) return null;
+    throw err;
+  }
+  const body = await api<{ status?: string; challengeToken?: string }>(
+    '/auth/webauthn/login/verify',
+    { method: 'POST', body: JSON.stringify({ response }) },
+  ).catch((err: unknown) => {
+    throw new Error(
+      err instanceof Error && /not found/i.test(err.message)
+        ? 'That passkey is not registered here any more. Sign in with your password.'
+        : err instanceof Error
+          ? err.message
+          : 'Passkey sign-in failed.',
+    );
+  });
+  if (body.status === 'mfa_required' && body.challengeToken) {
+    return { status: 'mfa_required', challengeToken: body.challengeToken };
+  }
+  if (body.status !== 'authenticated') throw new Error('Sign-in did not complete.');
+  return { status: 'authenticated' };
+}
+
+/** Stops a waiting autofill passkey request, for example when leaving the page. */
+export function cancelPasskeyRequest(): void {
+  WebAuthnAbortService.cancelCeremony();
+}
+
+export async function listPasskeys(): Promise<Passkey[]> {
+  const body = await api<{ credentials: Passkey[] }>('/auth/webauthn/credentials');
+  return body.credentials;
+}
+
+/** Creates a passkey on this device. Resolves null if the person closed the prompt. */
+export async function addPasskey(name: string): Promise<Passkey | null> {
+  const optionsJSON = await api<PublicKeyCredentialCreationOptionsJSON>(
+    '/auth/webauthn/register/options',
+    { method: 'POST', body: '{}' },
+  );
+  let response: RegistrationResponseJSON;
+  try {
+    response = await startRegistration({ optionsJSON });
+  } catch (err) {
+    if (passkeyCancelled(err)) return null;
+    if (err instanceof Error && err.name === 'InvalidStateError') {
+      throw new Error('This device already has a passkey for your account.');
+    }
+    throw err;
+  }
+  const body = await api<{ credential: Passkey }>('/auth/webauthn/register/verify', {
+    method: 'POST',
+    body: JSON.stringify({ response, ...(name.trim() ? { name: name.trim() } : {}) }),
+  });
+  return body.credential;
+}
+
+export async function removePasskey(id: string): Promise<void> {
+  await api(`/auth/webauthn/credentials/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export async function listRoles(): Promise<SecurityRole[]> {

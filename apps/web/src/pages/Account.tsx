@@ -2,9 +2,10 @@ import QRCode from 'qrcode';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { beginTotp, confirmTotp, disableTotp, getMfaStatus, newRecoveryCodes } from '../api.js';
 import { useAuth } from '../auth.js';
+import { Passkeys } from '../layout/Passkeys.js';
 import { downloadRecoveryCodes } from '../recoveryCodes.js';
 
-/** The signed-in person's own sign-in settings: two-step verification. */
+/** The signed-in person's own sign-in settings: passkeys and two-step verification. */
 export function AccountPage() {
   const { session } = useAuth();
   const [status, setStatus] = useState<{ enabled: boolean; recoveryCodesRemaining: number } | null>(
@@ -70,6 +71,9 @@ export function AccountPage() {
         </p>
       ) : null}
       {notice ? <p className="notice">{notice}</p> : null}
+      <section className="panel">
+        <Passkeys />
+      </section>
       <section className="panel">
         <h2>Two-step verification</h2>
         <p>

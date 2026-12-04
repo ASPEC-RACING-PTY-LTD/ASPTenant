@@ -221,7 +221,7 @@ export function createControlPlaneApi(platform: Platform) {
           security: {
             implemented: true,
             notes: [
-              'Session list/revoke, password change and two-step verification with an authenticator app and recovery codes. Passkeys are not exposed yet.',
+              'Session list/revoke, password change and two-step verification with an authenticator app and recovery codes, and passkeys.',
             ],
           },
           mail: mailCapabilityStatus(),

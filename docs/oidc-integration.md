@@ -51,7 +51,7 @@ Typical library settings: Authority/Issuer = the issuer above, Client ID, Client
 ## 3. The flow
 
 1. Your app redirects the browser to the authorization endpoint with `client_id`, `redirect_uri`, `response_type=code`, `scope`, `state`, `nonce`, `code_challenge` and `code_challenge_method=S256`.
-2. ASPECTenant shows its sign-in page (password, then a code if the person uses two-step verification). Someone already signed in only confirms with Continue. There is no consent screen; applications are first party.
+2. ASPECTenant shows its sign-in page (a passkey, or a password and then a code if the person uses two-step verification). Someone already signed in only confirms with Continue. There is no consent screen; applications are first party.
 3. The browser returns to your `redirect_uri` with `code`, `state` and `iss`.
 4. Your server exchanges the code at the token endpoint with the `code_verifier` and its client authentication. The code is single use and valid for 60 seconds.
 5. Validate the ID token (signature, `iss`, `aud`, `exp`, `nonce`) and create your own session.
